@@ -1,336 +1,87 @@
-# 🚀 Bid Intelligence System
+# Bid Intelligence System
 
-> A multi-tenant SaaS platform built with Django for managing construction projects, contractor bids, subscriptions, and AI-ready bid analysis.
+A multi-tenant Django application for construction estimators: organize projects, collect contractor bids per project, and (in progress) compare bid line items to spot over-priced, under-priced and missing items.
 
----
+`Python` · `Django` · `django-allauth` · `Bootstrap 5` · `SQLite (dev)`
 
-# Overview
+> **Status: work in progress.** Authentication, organizations, projects, plan limits and PDF bid uploads work. Bid analysis, the REST API and payments are planned (see [Roadmap](#roadmap)).
 
-Bid Intelligence System is a web-based application designed for construction companies, estimators, contractors, and project managers to organize projects, upload contractor bids, manage organizations, and prepare for intelligent bid analysis.
+## The problem
 
-The system follows a modular architecture and includes user authentication, organization management, project tracking, bid management, subscription plans, REST APIs, and a scalable foundation for future AI-powered document analysis.
+When a general contractor receives five subcontractor bids for the same scope, an estimator compares them line by line in spreadsheets. Missing items and outliers are easy to overlook, and on a shared team it's hard to keep each client's bids separate. This project aims to give each company its own workspace where bids are stored per project and compared automatically.
 
----
+## What works today
 
-# Features
+- **Email-based sign-up and login** via django-allauth, including password reset
+- **Organizations (multi-tenant):** users belong to organizations through `OrganizationMember` with roles (owner, admin, member, viewer). A middleware resolves the active organization from the session and checks membership on every request
+- **Tenant-scoped projects:** create, list, view, edit and delete projects. Every query is filtered by the active organization, so one company can never read another's projects
+- **Bid uploads:** members upload contractor bids (PDF, up to 10 MB) to a project, then view or delete them. Members of other organizations are redirected away
+- **Plans and limits:** Free, Basic, Professional and Enterprise plans with limits on projects and bids per project
+- **Data model for bid analysis:** `Bid`, `BidItem` (quantity, unit price, total) and `RiskAnalysis` (over-/under-priced items, missing items, risk score with low/medium/high levels)
+- **Django admin** for all models
 
-## User Authentication
-
-* Email-based authentication
-* Secure user registration
-* Login & logout
-* Password reset
-* Django AllAuth integration
-* Automatic username generation
-
----
-
-## Organization Management
-
-* Multi-tenant architecture
-* Organization-based data isolation
-* Owner, Admin, Member, and Viewer roles
-* Organization switching support
-* Usage limits based on subscription plans
-
----
-
-## Project Management
-
-* Create projects
-* Edit projects
-* Delete projects
-* Client management
-* Project dashboard
-* Project history
-
----
-
-## Bid Management
-
-* Upload contractor bids
-* PDF validation
-* Bid item management
-* Total bid value calculation
-* Bid detail view
-* Bid deletion
-
----
-
-## Risk Analysis
-
-The project includes a dedicated model for bid risk analysis.
-
-It stores:
-
-* Overpriced items
-* Underpriced items
-* Missing items
-* Risk score
-* Risk level classification
-
-Risk Levels:
-
-* 🟢 Low
-* 🟡 Medium
-* 🟠 High
-* 🔴 Critical
-
----
-
-## Subscription System
-
-* Free Plan
-* Basic Plan
-* Professional Plan
-* Enterprise Plan
-
-Supports:
-
-* Trial periods
-* Plan upgrades
-* Plan downgrades
-* Organization limits
-* Invoice model
-* Stripe-ready architecture
-
----
-
-## REST API
-
-Built with Django REST Framework.
-
-Includes:
-
-* Project serialization
-* Bid serialization
-* Bid item serialization
-* Dashboard API endpoint
-* Session authentication
-* Pagination
-
----
-
-## Security
-
-* Django Authentication
-* Django AllAuth
-* CSRF Protection
-* Session Authentication
-* CORS Support
-* Secure middleware configuration
-
----
-
-# Technology Stack
-
-### Backend
-
-* Python
-* Django
-* Django REST Framework
-* Django AllAuth
-
-### Frontend
-
-* HTML5
-* Bootstrap 5
-* Crispy Forms
-
-### Database
-
-* SQLite (Development)
-
-### Libraries
-
-* django-allauth
-* djangorestframework
-* crispy-bootstrap5
-* django-crispy-forms
-* django-cors-headers
-
----
-
-# Project Structure
+## Architecture
 
 ```text
+bid_intelligence_system/   settings, root URLs
 apps/
-│
-├── accounts/
-├── api/
-├── bids/
-├── organizations/
-├── projects/
-└── subscriptions/
-
-templates/
-static/
-media/
-
-manage.py
-requirements.txt
+  accounts/        allauth adapter, sign-up forms
+  organizations/   Organization, OrganizationMember, active-org middleware
+  projects/        tenant-scoped project CRUD + dashboard
+  bids/            Bid, BidItem, RiskAnalysis, upload views
+  subscriptions/   SubscriptionPlan, Subscription, plan pages
+  api/             Django REST Framework app (endpoints planned)
+templates/         Bootstrap 5 templates per app
 ```
 
----
+Data model:
 
-# Database Models
+```text
+User ──< OrganizationMember >── Organization ──< Project ──< Bid ──< BidItem
+                                     │                         └── RiskAnalysis (1:1)
+                                     └── Subscription ── SubscriptionPlan
+```
 
-## Accounts
+## Run locally
 
-* User Authentication
-
-## Organizations
-
-* Organization
-* OrganizationMember
-
-## Projects
-
-* Project
-
-## Bids
-
-* Bid
-* BidItem
-* RiskAnalysis
-
-## Subscriptions
-
-* SubscriptionPlan
-* Subscription
-* SubscriptionInvoice
-
----
-
-# Installation
-
-Clone the repository
+Requires Python 3.11+.
 
 ```bash
 git clone https://github.com/Zeeshantariqpkn/bid-intelligence-system.git
-```
-
-Move into the project
-
-```bash
 cd bid-intelligence-system
-```
-
-Create a virtual environment
-
-```bash
 python -m venv venv
-```
-
-Activate it
-
-Windows
-
-```bash
-venv\Scripts\activate
-```
-
-Install dependencies
-
-```bash
+source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-Run migrations
-
-```bash
 python manage.py migrate
-```
-
-Create an administrator account
-
-```bash
 python manage.py createsuperuser
-```
-
-Run the development server
-
-```bash
 python manage.py runserver
 ```
 
-Open
+Open http://127.0.0.1:8000 and sign up. Your first visit to the dashboard creates an organization for you, with you as the owner.
 
-```text
-http://127.0.0.1:8000
+## Tests
+
+```bash
+python manage.py test apps.bids.tests
 ```
 
----
+Covers bid upload, view and delete for organization members; blocks the same actions for users from another organization; and rejects non-PDF uploads.
 
-# Current Capabilities
+## Configuration
 
-* Multi-tenant organization management
-* Project management
-* Bid uploads
-* Bid item management
-* Risk analysis model
-* REST API
-* Subscription management
-* Authentication
-* Role-based architecture
+Settings are currently in `bid_intelligence_system/settings.py`, set up for local development (`DEBUG = True`, SQLite). Before any deployment, move `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` and the database URL into environment variables.
 
----
+## Roadmap
 
-# Planned Enhancements
+- [x] Bid upload, detail and delete restricted to members of the owning organization, with tests
+- [ ] PostgreSQL via `DATABASE_URL`; settings from environment variables
+- [ ] Tests for projects and plan limits
+- [ ] Parse uploaded bid files (CSV/Excel first, then PDF) into `BidItem` rows
+- [ ] Bid comparison: flag line items above/below the median and items missing from a bid
+- [ ] REST API (Django REST Framework) for projects, bids and bid items
+- [ ] Stripe billing for paid plans
+- [ ] Docker Compose (web + Postgres), GitHub Actions CI and a public demo
 
-The architecture has been designed to support future enhancements such as:
+## Author
 
-* AI-powered PDF bid extraction
-* OCR for scanned bid documents
-* Automatic bid comparison
-* Cost anomaly detection
-* Contractor ranking
-* Bid recommendation engine
-* Interactive analytics dashboard
-* PostgreSQL production deployment
-* Docker support
-* Stripe payment processing
-* CI/CD pipeline
-* Cloud deployment
-
----
-
-# Screenshots
-
-Add screenshots after deployment.
-
-Recommended images:
-
-```text
-screenshots/
-├── login.png
-├── dashboard.png
-├── projects.png
-├── upload_bid.png
-├── subscriptions.png
-└── admin.png
-```
-
----
-
-# Live Demo
-
-Coming Soon
-
----
-
-# Author
-
-**Zeeshan Tariq**
-
-AI-Assisted Full Stack Developer
-
-GitHub: https://github.com/Zeeshantariqpkn
-
-LinkedIn: https://www.linkedin.com/in/zeeshantariqpkn/
-
----
-
-# License
-
-This project is available for educational, portfolio, and demonstration purposes.
+**Zeeshan Tariq**, Python backend developer · [LinkedIn](https://www.linkedin.com/in/zeeshantariqpkn) · [DataPoch](https://datapoch.com)
