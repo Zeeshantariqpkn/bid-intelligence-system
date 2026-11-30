@@ -3,21 +3,25 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse
+from apps.organizations.models import OrganizationMember
 from apps.projects.models import Project
 from .models import Bid, BidItem
 from .forms import BidUploadForm
 
+
+def _is_member(user, organization):
+    """True if the user is an active member of the organization that owns the project."""
+    return OrganizationMember.objects.filter(
+        user=user, organization=organization, is_active=True
+    ).exists()
+
 @login_required
 def upload_bid(request, project_id):
     """Upload bid for project"""
-    # Get current organization from session or request
-    # You'll need to implement this based on your organization setup
-    current_org = request.user.organization_set.first()  # Adjust this based on your model
-    
     project = get_object_or_404(Project, pk=project_id)
-    
-    # Check if user has access to this project
-    if project.organization != current_org:
+
+    # Only members of the project's organization may upload bids
+    if not _is_member(request.user, project.organization):
         messages.error(request, 'You do not have permission to upload bids for this project.')
         return redirect('projects:project_list')
     
@@ -43,9 +47,8 @@ def bid_detail(request, bid_id):
     """Bid details"""
     bid = get_object_or_404(Bid, pk=bid_id)
     
-    # Check if user has access to this bid
-    current_org = request.user.organization_set.first()  # Adjust this
-    if bid.project.organization != current_org:
+    # Only members of the bid's organization may view it
+    if not _is_member(request.user, bid.project.organization):
         messages.error(request, 'You do not have permission to view this bid.')
         return redirect('projects:project_list')
     
@@ -56,9 +59,8 @@ def bid_delete(request, bid_id):
     """Delete bid"""
     bid = get_object_or_404(Bid, pk=bid_id)
     
-    # Check if user has access to this bid
-    current_org = request.user.organization_set.first()  # Adjust this
-    if bid.project.organization != current_org:
+    # Only members of the bid's organization may delete it
+    if not _is_member(request.user, bid.project.organization):
         messages.error(request, 'You do not have permission to delete this bid.')
         return redirect('projects:project_list')
     
